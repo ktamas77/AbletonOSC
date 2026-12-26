@@ -11,6 +11,9 @@ import os
 
 logger = logging.getLogger("abletonosc")
 
+# Milliseconds between two ticks. Below 10 gains little: Live runs its timers at most about 100 times a second.
+TICK_INTERVAL = 10
+
 class Manager(ControlSurface):
     def __init__(self, c_instance):
         ControlSurface.__init__(self, c_instance)
@@ -22,7 +25,7 @@ class Manager(ControlSurface):
 
         try:
             self.osc_server = abletonosc.OSCServer()
-            self.schedule_message(0, self.tick)
+            self.timer = Live.Base.Timer(callback=self.tick, interval=TICK_INTERVAL, repeat=True, start=True)
 
             self.start_logging()
             self.init_api()
@@ -117,14 +120,11 @@ class Manager(ControlSurface):
 
     def tick(self):
         """
-        Called once per 100ms "tick".
-        Live's embedded Python implementation does not appear to support threading,
-        and beachballs when a thread is started. Instead, this approach allows long-running
-        processes such as the OSC server to perform operations.
+        Called by Live's timer, on Live's main thread. The API can't be used from other threads, and
+        schedule_message only runs once per 100ms.
         """
-        logger.debug("Tick...")
-        self.osc_server.process()
-        self.schedule_message(1, self.tick)
+        with self.component_guard():
+            self.osc_server.process()
 
     def reload_imports(self):
         try:
@@ -150,6 +150,7 @@ class Manager(ControlSurface):
     def disconnect(self):
         self.show_message("Disconnecting...")
         logger.info("Disconnecting...")
+        self.timer.stop()
         self.stop_logging()
         self.osc_server.shutdown()
         super().disconnect()
