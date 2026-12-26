@@ -189,6 +189,60 @@ class TrackHandler(AbletonOSCHandler):
         self.osc_server.add_handler("/live/track/get/devices/can_have_chains", create_track_callback(track_get_device_can_have_chains))
 
         #--------------------------------------------------------------------------------
+        # Track: Recursive device walk (Liveform extension).
+        # Walks track.devices and descends into rack chains so callers can
+        # see inside Drum Racks, Instrument Racks, MIDI Effect Racks, etc.
+        # Each device yields one entry; the flat list preserves chain order.
+        #--------------------------------------------------------------------------------
+        def _walk_track_devices(devices, yield_fn):
+            for device in devices:
+                yield_fn(device)
+                # Rack chains (Drum/Instrument/Effect Racks).
+                inner_chains = getattr(device, "chains", None)
+                if inner_chains is not None:
+                    try:
+                        for chain in inner_chains:
+                            chain_devices = getattr(chain, "devices", None)
+                            if chain_devices is not None:
+                                _walk_track_devices(chain_devices, yield_fn)
+                    except (AttributeError, RuntimeError):
+                        pass
+
+        def track_get_recursive_device_class_names(track, _):
+            out = []
+            _walk_track_devices(track.devices, lambda d: out.append(d.class_name))
+            return tuple(out)
+
+        def track_get_recursive_device_names(track, _):
+            out = []
+            _walk_track_devices(track.devices, lambda d: out.append(d.name))
+            return tuple(out)
+
+        def _device_is_active(device):
+            # Live's per-device on/off lives at parameters[0] ("Device On") by
+            # convention. Return a 0/1 int — bools serialise oddly over OSC
+            # depending on the receiver; ints are unambiguous.
+            try:
+                return 1 if device.parameters[0].value > 0.5 else 0
+            except (IndexError, AttributeError):
+                return 1
+
+        def track_get_recursive_device_active(track, _):
+            out = []
+            _walk_track_devices(track.devices, lambda d: out.append(_device_is_active(d)))
+            return tuple(out)
+
+        self.osc_server.add_handler(
+            "/live/track/get/devices/recursive_class_names",
+            create_track_callback(track_get_recursive_device_class_names))
+        self.osc_server.add_handler(
+            "/live/track/get/devices/recursive_names",
+            create_track_callback(track_get_recursive_device_names))
+        self.osc_server.add_handler(
+            "/live/track/get/devices/recursive_active",
+            create_track_callback(track_get_recursive_device_active))
+
+        #--------------------------------------------------------------------------------
         # Track: Output routing.
         # An output route has a type (e.g. "Ext. Out") and a channel (e.g. "1/2").
         # Since Live 10, both of these need to be set by reference to the appropriate
