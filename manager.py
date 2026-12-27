@@ -11,8 +11,8 @@ import os
 
 logger = logging.getLogger("abletonosc")
 
-# Milliseconds between two ticks. Below 10 gains little: Live runs its timers at most about 100 times a second.
-TICK_INTERVAL = 10
+# Milliseconds between two looks for queries. Below 10 gains little: Live runs its timers at most about 100 times a second.
+QUERY_INTERVAL = 10
 
 class Manager(ControlSurface):
     def __init__(self, c_instance):
@@ -25,7 +25,8 @@ class Manager(ControlSurface):
 
         try:
             self.osc_server = abletonosc.OSCServer()
-            self.timer = Live.Base.Timer(callback=self.tick, interval=TICK_INTERVAL, repeat=True, start=True)
+            self.schedule_message(0, self.tick)
+            self.timer = Live.Base.Timer(callback=self.answer_queries, interval=QUERY_INTERVAL, repeat=True, start=True)
 
             self.start_logging()
             self.init_api()
@@ -131,11 +132,23 @@ class Manager(ControlSurface):
 
     def tick(self):
         """
-        Called by Live's timer, on Live's main thread. The API can't be used from other threads, and
-        schedule_message only runs once per 100ms.
+        Called once per 100ms "tick".
+        Live's embedded Python implementation does not appear to support threading,
+        and beachballs when a thread is started. Instead, this approach allows long-running
+        processes such as the OSC server to perform operations.
+        """
+        logger.debug("Tick...")
+        self.osc_server.process()
+        self.schedule_message(1, self.tick)
+
+    def answer_queries(self):
+        """
+        Called by Live's timer between the ticks, so that queries don't have to wait for the next tick.
+        Changes do wait: Live doesn't add changes made from a timer to its undo history, and a
+        later undo can then crash Live.
         """
         with self.component_guard():
-            self.osc_server.process()
+            self.osc_server.process(only_queries=True)
 
     def reload_imports(self):
         try:
