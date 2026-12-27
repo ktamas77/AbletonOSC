@@ -145,9 +145,13 @@ class OSCServer:
             except ParseError:
                 self.logger.error("AbletonOSC: Error parsing OSC message: %s" % (traceback.format_exc()))
 
-    def process(self) -> None:
+    def process(self, only_queries: bool = False) -> None:
         """
         Synchronously process all data queued on the OSC socket.
+
+        Args:
+            only_queries: Stop at the first message that isn't a /get/ query, and leave it and
+                          everything after it in the queue, so that the order is kept.
         """
         try:
             repeats = 0
@@ -155,6 +159,10 @@ class OSCServer:
                 #--------------------------------------------------------------------------------
                 # Loop until no more data is available.
                 #--------------------------------------------------------------------------------
+                if only_queries:
+                    data = self._socket.recv(65536, socket.MSG_PEEK)
+                    if b"/get/" not in data.split(b"\0", 1)[0]:
+                        break
                 data, remote_addr = self._socket.recvfrom(65536)
                 #--------------------------------------------------------------------------------
                 # Update the default reply address to the most recent client. Used when
