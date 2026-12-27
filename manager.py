@@ -114,6 +114,7 @@ class Manager(ControlSurface):
             ]
 
         self.song.add_tracks_listener(self.move_listeners)
+        self.song.add_return_tracks_listener(self.move_listeners)
         self.song.add_scenes_listener(self.move_listeners)
 
     def move_listeners(self):
@@ -122,6 +123,7 @@ class Manager(ControlSurface):
 
     def clear_api(self):
         self.song.remove_tracks_listener(self.move_listeners)
+        self.song.remove_return_tracks_listener(self.move_listeners)
         self.song.remove_scenes_listener(self.move_listeners)
         self.osc_server.clear_handlers()
         for handler in self.handlers:

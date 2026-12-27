@@ -127,5 +127,5 @@ class DeviceHandler(AbletonOSCHandler):
     def _find_target(self, prop, params: Tuple):
         if not prop.startswith("parameter/"):
             return super()._find_target(prop, params)
-        track_index, device_index, param_index = (int(param) for param in params)
-        return self.song.tracks[track_index].devices[device_index].parameters[param_index]
+        track, _ = self._resolve_track(params[0])
+        return track.devices[int(params[1])].parameters[int(params[2])]

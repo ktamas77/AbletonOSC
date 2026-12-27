@@ -213,6 +213,16 @@ class ControlSurface:
 class Component:
     song = property(lambda self: song)
 
+timers = []
+
+class Timer:
+    def __init__(self, callback, interval, repeat, start):
+        self.callback = callback
+        timers.append(self)
+
+    def stop(self):
+        timers.remove(self)
+
 def add_module(name, **contents):
     module = types.ModuleType(name)
     module.__path__ = []
@@ -223,6 +233,7 @@ if __name__ == "__main__":
     song = Song()
     application = types.SimpleNamespace(get_major_version=lambda: 12, get_minor_version=lambda: 0, average_process_usage=0.0)
     add_module("Live",
+               Base=types.SimpleNamespace(Timer=Timer),
                Application=types.SimpleNamespace(get_application=lambda: application),
                Clip=types.SimpleNamespace(MidiNoteSpecification=types.SimpleNamespace),
                DeviceParameter=types.SimpleNamespace(DeviceParameter=Parameter),
@@ -247,6 +258,8 @@ if __name__ == "__main__":
         now = time.monotonic()
         song.advance(now - then)
         then = now
+        for timer in list(timers):
+            timer.callback()
         scheduled, manager.scheduled = manager.scheduled, []
         for callback in scheduled:
             callback()

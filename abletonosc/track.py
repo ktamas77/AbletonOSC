@@ -325,5 +325,5 @@ class TrackHandler(AbletonOSCHandler):
         self._start_listen(getattr(target.mixer_device, prop), prop, params)
 
     def _find_target(self, prop, params: Tuple):
-        track = self.song.tracks[params[0]]
+        track, _ = self._resolve_track(params[0])
         return getattr(track.mixer_device, prop) if prop in ("volume", "panning") else track
