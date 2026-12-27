@@ -161,7 +161,7 @@ class OSCServer:
                 #--------------------------------------------------------------------------------
                 if only_queries:
                     data = self._socket.recv(65536, socket.MSG_PEEK)
-                    if b"/get/" not in data.split(b"\0", 1)[0]:
+                    if not re.fullmatch(rb"/live/\w+/get/[\w/*]+", data.split(b"\0", 1)[0]):
                         break
                 data, remote_addr = self._socket.recvfrom(65536)
                 #--------------------------------------------------------------------------------
